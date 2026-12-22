@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test CFLAGS="-O1 -g -Werror -fsanitize=address,undefined"
+      - run: make clean && make CFLAGS="-O2 -static -s -Werror" && ./meltdown --version
+      - name: Play in a real terminal
+        run: |
+          # The demo for a few seconds, then leave with x
+          (sleep 8; printf x) | script -qec './meltdown --demo --seed 7' screen.txt > /dev/null
+          tail -n 4 screen.txt
+          grep -q 'M E L T D O W N' screen.txt
+          grep -q 'You left' screen.txt
+          code=0; ./meltdown < /dev/null > out.txt 2>&1 || code=$?; test $code = 2 && grep 'needs a terminal' out.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: meltdown-linux, path: meltdown}
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run: {shell: bash}
+    steps:
+      - uses: actions/checkout@v4
+      - run: gcc -std=c11 -O2 -Wall -Wextra -Werror -o test.exe tests/test.c reactor.c -lm && ./test.exe
+      - run: gcc -std=c11 -O2 -s -static -Wall -Wextra -Werror -o meltdown.exe main.c reactor.c && ./meltdown.exe --version
+      - uses: actions/upload-artifact@v4
+        with: {name: meltdown-windows, path: meltdown.exe}
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test && make && ./meltdown --version
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: dist}
+      - run: |
+          mkdir out && mv dist/meltdown-linux/meltdown out/meltdown-linux && mv dist/meltdown-windows/meltdown.exe out/meltdown-windows.exe
+          cd out && chmod +x meltdown-linux && sha256sum -- * > SHA256SUMS && gh release create "$GITHUB_REF_NAME" ./* --title "$GITHUB_REF_NAME" --notes "Good luck."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
