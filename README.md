@@ -24,6 +24,13 @@ Three minutes alone with a reactor, in your terminal. The one before you left ea
 
 Too hot, and the core melts. Too much steam, and the lid leaves. Too careful, and the city sits in the dark and fires you.
 
+With [Scoop](https://scoop.sh):
+
+```
+scoop bucket add z00 https://github.com/z00mggwp/scoop-bucket
+scoop install z00/meltdown
+```
+
 ## Play
 
 Download it for Windows or Linux from [Releases](https://github.com/z00mggwp/meltdown/releases/latest), or build it anywhere with a C compiler:
